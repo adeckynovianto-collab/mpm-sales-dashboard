@@ -188,47 +188,66 @@
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.97);
+    background: #0f172a;
     z-index: 9998;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 12px;
+    padding: 0 8px 24px 8px;
   }
   .kat-panel {
     max-width: 1120px;
-    margin: 0 auto 30px auto;
+    margin: 0 auto 24px auto;
     background: #1e293b;
     border: 1px solid #334155;
-    border-radius: 14px;
-    padding: 14px;
+    border-top: none;
+    border-radius: 0 0 14px 14px;
+    padding: 0 12px 14px 12px;
+  }
+  .kat-sticky-head {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: #1e293b;
+    margin: 0 -12px 12px -12px;
+    padding: 12px 12px 10px 12px;
+    border-bottom: 1px solid #334155;
+    box-shadow: 0 6px 16px rgba(2, 6, 23, 0.45);
   }
   .kat-top {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
-    margin-bottom: 10px;
-    flex-wrap: wrap;
+    margin-bottom: 8px;
+    flex-wrap: nowrap;
   }
+  .kat-top-left { min-width: 0; flex: 1; }
   .kat-controls {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 10px;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 8px;
   }
   .kat-search-row {
     display: flex;
     gap: 6px;
-    flex: 1;
-    min-width: 220px;
+    width: 100%;
+  }
+  .kat-select-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
   }
   .kat-controls input, .kat-controls select {
     background: #0f172a;
     color: #f8fafc;
     border: 1px solid #334155;
     border-radius: 8px;
-    padding: 8px 10px;
-    font-size: 0.85rem;
+    padding: 7px 10px;
+    font-size: 0.82rem;
+    width: 100%;
+    box-sizing: border-box;
   }
   .kat-search-row input { flex: 1; min-width: 0; }
   .kat-scan-btn {
@@ -236,17 +255,18 @@
     color: #fff;
     border: 1px solid rgba(52,211,153,0.45);
     border-radius: 8px;
-    padding: 8px 12px;
-    font-size: 0.84rem;
+    padding: 7px 11px;
+    font-size: 0.82rem;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
+    flex-shrink: 0;
   }
   .kat-chips {
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
-    margin-bottom: 12px;
+    margin-bottom: 0;
   }
   .kat-chip {
     background: #0f172a;
@@ -254,7 +274,7 @@
     border: 1px solid #334155;
     border-radius: 999px;
     padding: 5px 12px;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     cursor: pointer;
   }
   .kat-chip.active {
@@ -269,6 +289,9 @@
   }
   @media (min-width: 720px) {
     .kat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .kat-controls { flex-direction: row; align-items: center; }
+    .kat-search-row { flex: 1.4; }
+    .kat-select-row { flex: 1; }
   }
   .kat-card {
     background: #0f172a;
@@ -3263,26 +3286,42 @@ window.addEventListener("load", () => {
 
 <div id="katModal" class="kat-overlay" data-lenis-prevent>
   <div class="kat-panel">
-    <div class="kat-top">
-      <div>
-        <div style="font-size:1.1rem;font-weight:700;color:#f8fafc;">Katalog Part (HET + PMP + Foto + Stock)</div>
-        <div id="katStatus" style="font-size:0.76rem;color:#94a3b8;">Memuat data katalog...</div>
+    <div class="kat-sticky-head">
+      <div class="kat-top">
+        <div class="kat-top-left">
+          <div style="font-size:1.08rem;font-weight:700;color:#f8fafc;line-height:1.2;">Katalog Part</div>
+          <div id="katStatus" style="font-size:0.72rem;color:#94a3b8;margin-top:2px;">Memuat data katalog...</div>
+        </div>
+        <button class="drill-btn" onclick="closeKatalogPart()" style="padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;">Tutup &#10005;</button>
       </div>
-      <button class="drill-btn" onclick="closeKatalogPart()" style="padding:7px 12px;font-size:0.82rem;">Tutup &#10005;</button>
-    </div>
-    <div class="kat-controls">
-      <div class="kat-search-row">
-        <input id="katSearch" type="search" placeholder="Cari Part No / Barcode / Nama / Motor..." oninput="KAT_LIMIT=40;renderKatalogPart()">
-        <button id="katScanBtn" type="button" class="kat-scan-btn" onclick="openBarcodeScanner()">&#128247; Scan</button>
+      <div class="kat-controls">
+        <div class="kat-search-row">
+          <input id="katSearch" type="search" placeholder="Cari Part No / Barcode / Nama / Motor..." oninput="KAT_LIMIT=40;renderKatalogPart()">
+          <button id="katScanBtn" type="button" class="kat-scan-btn" onclick="openBarcodeScanner()">&#128247; Scan</button>
+        </div>
+        <div class="kat-select-row">
+          <select id="katGrpSel" onchange="KAT_LIMIT=40;renderKatalogPart()">
+            <option value="ALL">Semua Group</option>
+          </select>
+          <select id="katSortSel" onchange="KAT_LIMIT=40;renderKatalogPart()">
+            <option value="DEFAULT">Urutan: Default</option>
+            <option value="PRICE_ASC">Harga: Terendah</option>
+            <option value="PRICE_DESC">Harga: Tertinggi</option>
+            <option value="PN_ASC">Part No: A - Z</option>
+            <option value="PN_DESC">Part No: Z - A</option>
+            <option value="NAME_ASC">Nama: A - Z</option>
+            <option value="NAME_DESC">Nama: Z - A</option>
+            <option value="GROUP_ASC">Group: A - Z</option>
+            <option value="RANK_ASC">Rank: A - Z</option>
+            <option value="READY_FIRST">Ready Stock Dulu</option>
+          </select>
+        </div>
       </div>
-      <select id="katGrpSel" onchange="KAT_LIMIT=40;renderKatalogPart()">
-        <option value="ALL">Semua Group</option>
-      </select>
-    </div>
-    <div class="kat-chips">
-      <button id="katChipPhoto" class="kat-chip active" onclick="setKatMode('PHOTO')">Ada Foto</button>
-      <button id="katChipReady" class="kat-chip" onclick="setKatMode('READY')">Ready Stock</button>
-      <button id="katChipAll" class="kat-chip" onclick="setKatMode('ALL')">Semua</button>
+      <div class="kat-chips">
+        <button id="katChipPhoto" class="kat-chip active" onclick="setKatMode('PHOTO')">Ada Foto</button>
+        <button id="katChipReady" class="kat-chip" onclick="setKatMode('READY')">Ready Stock</button>
+        <button id="katChipAll" class="kat-chip" onclick="setKatMode('ALL')">Semua</button>
+      </div>
     </div>
     <div id="katGrid" class="kat-grid"></div>
     <div id="katMoreWrap" style="text-align:center;margin-top:14px;"></div>
@@ -3457,6 +3496,47 @@ function handleKatImgError(img, fallbackUrl) {
   if (ph) ph.style.display = "block";
 }
 
+function sortKatList(list, mode) {
+  if (mode === "DEFAULT") return list;
+  const out = list.slice();
+  if (mode === "PRICE_ASC") {
+    out.sort((a, b) => {
+      const ha = a.het > 0 ? a.het : Number.MAX_SAFE_INTEGER;
+      const hb = b.het > 0 ? b.het : Number.MAX_SAFE_INTEGER;
+      return ha !== hb ? ha - hb : a.pn.localeCompare(b.pn);
+    });
+  } else if (mode === "PRICE_DESC") {
+    out.sort((a, b) => b.het !== a.het ? b.het - a.het : a.pn.localeCompare(b.pn));
+  } else if (mode === "PN_ASC") {
+    out.sort((a, b) => a.pn.localeCompare(b.pn));
+  } else if (mode === "PN_DESC") {
+    out.sort((a, b) => b.pn.localeCompare(a.pn));
+  } else if (mode === "NAME_ASC") {
+    out.sort((a, b) => a.nm.localeCompare(b.nm) || a.pn.localeCompare(b.pn));
+  } else if (mode === "NAME_DESC") {
+    out.sort((a, b) => b.nm.localeCompare(a.nm) || a.pn.localeCompare(b.pn));
+  } else if (mode === "GROUP_ASC") {
+    out.sort((a, b) => a.grp.localeCompare(b.grp) || a.pn.localeCompare(b.pn));
+  } else if (mode === "RANK_ASC") {
+    out.sort((a, b) => {
+      const ra = a.rank || "ZZZ";
+      const rb = b.rank || "ZZZ";
+      return ra !== rb ? ra.localeCompare(rb) : a.pn.localeCompare(b.pn);
+    });
+  } else if (mode === "READY_FIRST") {
+    out.sort((a, b) => {
+      const ar = (a.asls > 0 || a.tot > 0) ? 0 : 1;
+      const br = (b.asls > 0 || b.tot > 0) ? 0 : 1;
+      if (ar !== br) return ar - br;
+      const af = a.fid ? 0 : 1;
+      const bf = b.fid ? 0 : 1;
+      if (af !== bf) return af - bf;
+      return a.pn.localeCompare(b.pn);
+    });
+  }
+  return out;
+}
+
 function renderKatalogPart() {
   const grid = document.getElementById("katGrid");
   const moreWrap = document.getElementById("katMoreWrap");
@@ -3464,6 +3544,7 @@ function renderKatalogPart() {
   const q = (document.getElementById("katSearch")?.value || "").trim().toUpperCase();
   const qNorm = normPnKey(q);
   const gSel = document.getElementById("katGrpSel")?.value || "ALL";
+  const sortMode = document.getElementById("katSortSel")?.value || "DEFAULT";
 
   const filt = KAT_ITEMS.filter(x => {
     if (KAT_MODE === "PHOTO" && !x.fid) return false;
@@ -3482,7 +3563,8 @@ function renderKatalogPart() {
     return true;
   });
 
-  const shown = filt.slice(0, KAT_LIMIT);
+  const sorted = sortKatList(filt, sortMode);
+  const shown = sorted.slice(0, KAT_LIMIT);
   grid.innerHTML = shown.map(x => {
     const urls = x.fid ? getDriveImgUrls(x.fid) : null;
     const escPn = x.pn.replace(/'/g, "\\'");
@@ -3511,10 +3593,10 @@ function renderKatalogPart() {
   }).join("") || `<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:24px;">Tidak ada part sesuai pencarian.</div>`;
 
   if (moreWrap) {
-    if (filt.length > KAT_LIMIT) {
-      moreWrap.innerHTML = `<button class="kat-chip active" style="padding:8px 18px;font-size:0.84rem;" onclick="KAT_LIMIT+=40;renderKatalogPart()">Tampilkan lebih banyak (${shown.length} / ${filt.length.toLocaleString("id-ID")})</button>`;
+    if (sorted.length > KAT_LIMIT) {
+      moreWrap.innerHTML = `<button class="kat-chip active" style="padding:8px 18px;font-size:0.84rem;" onclick="KAT_LIMIT+=40;renderKatalogPart()">Tampilkan lebih banyak (${shown.length} / ${sorted.length.toLocaleString("id-ID")})</button>`;
     } else {
-      moreWrap.innerHTML = filt.length ? `<div style="font-size:0.76rem;color:#94a3b8;">Menampilkan semua ${filt.length.toLocaleString("id-ID")} part</div>` : "";
+      moreWrap.innerHTML = sorted.length ? `<div style="font-size:0.76rem;color:#94a3b8;">Menampilkan semua ${sorted.length.toLocaleString("id-ID")} part</div>` : "";
     }
   }
 }
