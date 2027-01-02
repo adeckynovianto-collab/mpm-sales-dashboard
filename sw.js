@@ -1,4 +1,4 @@
-const CACHE = "sales-m4z-20270102073822";
+const CACHE = "sales-m4z-20270102074940";
 self.addEventListener("install", e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./manifest.json", "./icon-192.png", "./icon-512.png"]).catch(() => {})));
