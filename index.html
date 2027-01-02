@@ -3380,7 +3380,7 @@ let KAT_LIMIT = 40;
 let KAT_CURRENT_PN = "";
 let KAT_SCANNER = null;
 
-// Kamus sinonim bengkel Indonesia -> istilah katalog Honda (Inggris/Singkatan)
+// Kamus sinonim bengkel Indonesia -> istilah katalog Honda (dicocokkan sebagai KATA UTUH)
 const KAT_SYNONYMS = {
   "VELG": ["WHEEL", "RIM"],
   "PELEK": ["WHEEL", "RIM"],
@@ -3456,21 +3456,36 @@ function normPnKey(s) {
 
 function tokenMatchesHay(tok, hay, hayWordSet) {
   if (!tok) return true;
-  if (hay.includes(tok)) return true;
+  if (hayWordSet.has(tok)) return true;
+  if (hay.includes(tok) && tok.length >= 3 && !KAT_SYNONYMS[tok]) return true;
   const tokNorm = normPnKey(tok);
   if (tokNorm && tokNorm.length >= 4 && hay.includes(tokNorm)) return true;
   const syns = KAT_SYNONYMS[tok];
   if (syns) {
     for (let i = 0; i < syns.length; i++) {
-      const s = syns[i];
-      if (s.length <= 2) {
-        if (hayWordSet.has(s)) return true;
-      } else if (hay.includes(s)) {
-        return true;
-      }
+      // Wajib cocok sebagai KATA UTUH agar "WHEEL" tidak cocok dengan "FLYWHEEL", "OIL" tidak cocok "COIL", dll.
+      if (hayWordSet.has(syns[i])) return true;
     }
   }
   return false;
+}
+
+function scoreSearchHit(x, tokens) {
+  let score = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    const syns = KAT_SYNONYMS[tok] || [];
+    const candidates = [tok, ...syns];
+    // Bonus besar jika kata utama ada di AWAL Nama Part (mis. "WHEEL SUB ASSY..." > "COLLAR FR. WHEEL")
+    if (candidates.some(c => x.nmFirst === c)) score += 100;
+    else if (candidates.some(c => x.nmWords.has(c))) score += 35;
+    if (x.kw && x.kw.toUpperCase().includes(tok)) score += 30;
+    if (x.pn.includes(tok)) score += 20;
+    if (x.motor.toUpperCase().includes(tok)) score += 10;
+  }
+  if (x.asls > 0 || x.tot > 0) score += 8;
+  if (x.fid) score += 4;
+  return score;
 }
 
 function getDriveImgUrls(fid) {
@@ -3533,6 +3548,8 @@ async function ensureKatalogData() {
       const alt = r[13] || "";
       const kw = r[14] || "";
       const bc = r[16] || "";
+      const nmUp = nm.toUpperCase();
+      const nmToks = nmUp.split(/[^A-Z0-9]+/).filter(Boolean);
       const hay = `${pn} ${normPnKey(pn)} ${bc} ${nm} ${grp} ${motor} ${warna} ${kw} ${alt} ${normPnKey(alt)}`.toUpperCase();
       return {
         pn, nm, grp,
@@ -3549,7 +3566,9 @@ async function ensureKatalogData() {
         fid: r[15] || "",
         bc,
         hay,
-        words: new Set(hay.split(/[^A-Z0-9]+/).filter(Boolean))
+        words: new Set(hay.split(/[^A-Z0-9]+/).filter(Boolean)),
+        nmWords: new Set(nmToks),
+        nmFirst: nmToks[0] || ""
       };
     });
     const grpSel = document.getElementById("katGrpSel");
@@ -3600,8 +3619,13 @@ function handleKatImgError(img, fallbackUrl) {
   if (ph) ph.style.display = "block";
 }
 
-function sortKatList(list, mode) {
-  if (mode === "DEFAULT") return list;
+function sortKatList(list, mode, tokens) {
+  if (mode === "DEFAULT") {
+    if (tokens && tokens.length) {
+      return list.slice().sort((a, b) => scoreSearchHit(b, tokens) - scoreSearchHit(a, tokens) || a.pn.localeCompare(b.pn));
+    }
+    return list;
+  }
   const out = list.slice();
   if (mode === "PRICE_ASC") {
     out.sort((a, b) => {
@@ -3662,7 +3686,7 @@ function renderKatalogPart() {
     return true;
   });
 
-  const sorted = sortKatList(filt, sortMode);
+  const sorted = sortKatList(filt, sortMode, tokens);
   const shown = sorted.slice(0, KAT_LIMIT);
   grid.innerHTML = shown.map(x => {
     const urls = x.fid ? getDriveImgUrls(x.fid) : null;
