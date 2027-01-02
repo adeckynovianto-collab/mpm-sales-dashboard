@@ -293,6 +293,7 @@
   .kat-motor { font-size: 0.68rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .kat-price { font-size: 0.74rem; color: #fbbf24; font-weight: 700; margin-top: 2px; }
   .kat-stock { font-size: 0.68rem; color: #94a3b8; }
+  .kat-stock.ready { color: #4ade80; }
   .kat-lb {
     display: none;
     position: fixed;
@@ -335,6 +336,7 @@
     border-radius: 8px;
     padding: 6px 8px;
   }
+  .kat-detail-cell.full { grid-column: 1 / -1; }
   .kat-detail-cell .lbl { color: #94a3b8; font-size: 0.66rem; }
   .kat-detail-cell .val { color: #f8fafc; font-weight: 600; word-break: break-word; }
   @media (prefers-reduced-motion: reduce) {
@@ -3415,13 +3417,11 @@ function renderKatalogPart() {
       ? `<img loading="lazy" src="${urls.thumb}" alt="${x.pn}" onerror="handleKatImgError(this,'${urls.fallback}')"><div class="kat-noimg" style="display:none;">Foto gagal dimuat</div>`
       : `<div class="kat-noimg">Belum ada foto</div>`;
     const isReady = (x.asls > 0 || x.tot > 0);
-    const qtyShow = x.asls > 0 ? x.asls : x.tot;
     const badgeCls = isReady ? "kat-badge ready" : "kat-badge";
-    const badgeTxt = isReady ? `READY ${Math.round(qtyShow).toLocaleString("id-ID")}` : x.grp;
+    const badgeTxt = isReady ? "READY" : x.grp;
     const hetTxt = x.het > 0 ? `HET ${fmtRpShort(x.het)}` : "HET -";
-    const stkTxt = isReady
-      ? `ASLS: ${Math.round(x.asls)} | QOH: ${Math.round(x.qoh)}`
-      : (x.tot > 0 ? `Stock: ${Math.round(x.tot)}` : "Stok: 0");
+    const stkCls = isReady ? "kat-stock ready" : "kat-stock";
+    const stkTxt = isReady ? "Ready Stock" : "Cek Ketersediaan";
     return `<div class="kat-card" onclick="openKatLightbox('${escPn}')">
       <div class="kat-img-wrap">
         <span class="${badgeCls}">${badgeTxt}</span>
@@ -3432,7 +3432,7 @@ function renderKatalogPart() {
         <div class="kat-nm">${x.nm}</div>
         ${x.motor ? `<div class="kat-motor">${x.motor}</div>` : ""}
         <div class="kat-price">${hetTxt}</div>
-        <div class="kat-stock">${stkTxt}</div>
+        <div class="${stkCls}">${stkTxt}</div>
       </div>
     </div>`;
   }).join("") || `<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:24px;">Tidak ada part sesuai pencarian.</div>`;
@@ -3454,18 +3454,18 @@ function openKatLightbox(pn) {
   document.getElementById("katLbPn").textContent = item.pn;
   document.getElementById("katLbNm").textContent = item.nm;
   const nett = item.het > 0 ? Math.round(item.het * 0.81) : 0;
+  const isReady = (item.asls > 0 || item.tot > 0);
   const cells = [
-    ["HET", fmtRpShort(item.het)],
-    ["Est. Nett (HET-19%)", fmtRpShort(nett)],
-    ["ASLS (Ready)", Math.round(item.asls).toLocaleString("id-ID")],
-    ["QOH / OO", `${Math.round(item.qoh).toLocaleString("id-ID")} / ${Math.round(item.oo).toLocaleString("id-ID")}`],
-    ["Group / Rank", `${item.grp || "-"} / ${item.rank || "-"}`],
-    ["DUS / Warna", `${item.dus || "-"} / ${item.warna || "-"}`],
-    ["Tipe Motor", item.motor || "-"],
-    ["Alt / Discontinue", `${item.alt || "-"} / ${item.disc || "-"}`],
+    ["HET", fmtRpShort(item.het), false],
+    ["Est. Nett (HET-19%)", fmtRpShort(nett), false],
+    ["Status Stok", isReady ? "Ready Stock" : "Cek Ketersediaan", false],
+    ["Group / Rank", `${item.grp || "-"} / ${item.rank || "-"}`, false],
+    ["DUS / Warna", `${item.dus || "-"} / ${item.warna || "-"}`, false],
+    ["Alt / Discontinue", `${item.alt || "-"} / ${item.disc || "-"}`, false],
+    ["Tipe Motor", item.motor || "-", true],
   ];
   document.getElementById("katLbDetails").innerHTML = cells.map(
-    ([l, v]) => `<div class="kat-detail-cell"><div class="lbl">${l}</div><div class="val">${v}</div></div>`
+    ([l, v, full]) => `<div class="kat-detail-cell${full ? " full" : ""}"><div class="lbl">${l}</div><div class="val">${v}</div></div>`
   ).join("");
   const img = document.getElementById("katLbImg");
   const noImg = document.getElementById("katLbNoImg");
