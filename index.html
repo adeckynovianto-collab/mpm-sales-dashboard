@@ -216,6 +216,12 @@
     gap: 8px;
     margin-bottom: 10px;
   }
+  .kat-search-row {
+    display: flex;
+    gap: 6px;
+    flex: 1;
+    min-width: 220px;
+  }
   .kat-controls input, .kat-controls select {
     background: #0f172a;
     color: #f8fafc;
@@ -224,7 +230,18 @@
     padding: 8px 10px;
     font-size: 0.85rem;
   }
-  .kat-controls input { flex: 1; min-width: 180px; }
+  .kat-search-row input { flex: 1; min-width: 0; }
+  .kat-scan-btn {
+    background: linear-gradient(135deg, #059669, #047857);
+    color: #fff;
+    border: 1px solid rgba(52,211,153,0.45);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
   .kat-chips {
     display: flex;
     gap: 6px;
@@ -339,6 +356,34 @@
   .kat-detail-cell.full { grid-column: 1 / -1; }
   .kat-detail-cell .lbl { color: #94a3b8; font-size: 0.66rem; }
   .kat-detail-cell .val { color: #f8fafc; font-weight: 600; word-break: break-word; }
+  .kat-scan-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.96);
+    z-index: 10002;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .kat-scan-box {
+    width: 100%;
+    max-width: 440px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 14px;
+    padding: 14px;
+    color: #f8fafc;
+  }
+  #katScanReader {
+    width: 100%;
+    min-height: 240px;
+    background: #0f172a;
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 10px 0;
+  }
+  #katScanReader video { border-radius: 10px; }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto !important; }
     button, .drill-btn, .trend-click, .kat-card { transition: none !important; }
@@ -3165,7 +3210,7 @@ window.addEventListener("load", () => {
       (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
     if (isTouch) return;
     if (typeof Lenis === "undefined") return;
-    document.querySelectorAll(".table-wrap, #loginOverlay, #invModal, #mkModal, #katModal, #katLightbox").forEach(el => {
+    document.querySelectorAll(".table-wrap, #loginOverlay, #invModal, #mkModal, #katModal, #katLightbox, #katScanModal").forEach(el => {
       if (!el.hasAttribute("data-lenis-prevent")) el.setAttribute("data-lenis-prevent", "");
     });
     window.salesM4ZLenis = new Lenis({
@@ -3214,6 +3259,8 @@ window.addEventListener("load", () => {
 });
 </script>
 
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.9/html5-qrcode.min.js" defer></script>
+
 <div id="katModal" class="kat-overlay" data-lenis-prevent>
   <div class="kat-panel">
     <div class="kat-top">
@@ -3224,7 +3271,10 @@ window.addEventListener("load", () => {
       <button class="drill-btn" onclick="closeKatalogPart()" style="padding:7px 12px;font-size:0.82rem;">Tutup &#10005;</button>
     </div>
     <div class="kat-controls">
-      <input id="katSearch" type="search" placeholder="Cari Part No / Nama / Tipe Motor / Kata Pencarian..." oninput="KAT_LIMIT=40;renderKatalogPart()">
+      <div class="kat-search-row">
+        <input id="katSearch" type="search" placeholder="Cari Part No / Barcode / Nama / Motor..." oninput="KAT_LIMIT=40;renderKatalogPart()">
+        <button id="katScanBtn" type="button" class="kat-scan-btn" onclick="openBarcodeScanner()">&#128247; Scan</button>
+      </div>
       <select id="katGrpSel" onchange="KAT_LIMIT=40;renderKatalogPart()">
         <option value="ALL">Semua Group</option>
       </select>
@@ -3236,6 +3286,24 @@ window.addEventListener("load", () => {
     </div>
     <div id="katGrid" class="kat-grid"></div>
     <div id="katMoreWrap" style="text-align:center;margin-top:14px;"></div>
+  </div>
+</div>
+
+<div id="katScanModal" class="kat-scan-modal" data-lenis-prevent onclick="if(event.target===this)closeBarcodeScanner()">
+  <div class="kat-scan-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <b style="font-size:0.98rem;">Scan Barcode Sparepart</b>
+      <button class="drill-btn" onclick="closeBarcodeScanner()">Tutup &#10005;</button>
+    </div>
+    <div id="katScanReader"></div>
+    <div id="katScanMsg" style="font-size:0.78rem;color:#94a3b8;text-align:center;margin-bottom:10px;">Arahkan kamera ke barcode atau QR pada kemasan part</div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+      <label class="kat-chip active" style="padding:7px 14px;cursor:pointer;">
+        Pilih Foto Barcode
+        <input id="katScanFile" type="file" accept="image/*" capture="environment" style="display:none;" onchange="scanBarcodeFromFile(this)">
+      </label>
+      <button type="button" class="kat-chip" onclick="closeBarcodeScanner()" style="padding:7px 14px;">Batal</button>
+    </div>
   </div>
 </div>
 
@@ -3258,13 +3326,14 @@ window.addEventListener("load", () => {
 
 <script id="sales-m4z-katalog-js">
 // Schema baris katalog_part.json:
-// [pn, nm, grp, het, asls, qoh, oo, totStock, motor, warna, dus, rank, disc, altPn, kw, fid]
+// [pn, nm, grp, het, asls, qoh, oo, totStock, motor, warna, dus, rank, disc, altPn, kw, fid, bc]
 let KAT_RAW = null;
 let KAT_META = null;
 let KAT_ITEMS = [];
 let KAT_MODE = "PHOTO";
 let KAT_LIMIT = 40;
 let KAT_CURRENT_PN = "";
+let KAT_SCANNER = null;
 
 function normPnKey(s) {
   return String(s || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -3337,7 +3406,8 @@ async function ensureKatalogData() {
       disc: r[12] || "",
       alt: r[13] || "",
       kw: r[14] || "",
-      fid: r[15] || ""
+      fid: r[15] || "",
+      bc: r[16] || ""
     }));
     const grpSel = document.getElementById("katGrpSel");
     if (grpSel) {
@@ -3371,6 +3441,7 @@ async function openKatalogPart() {
 }
 
 function closeKatalogPart() {
+  closeBarcodeScanner();
   const modal = document.getElementById("katModal");
   if (modal) modal.style.display = "none";
 }
@@ -3400,11 +3471,13 @@ function renderKatalogPart() {
     if (gSel !== "ALL" && x.grp !== gSel) return false;
     if (q) {
       const hitPn = x.pn.includes(q) || (qNorm && normPnKey(x.pn).includes(qNorm));
+      const hitBc = x.bc && (x.bc.toUpperCase().includes(q) || (qNorm && normPnKey(x.bc).includes(qNorm)));
       const hitNm = x.nm.toUpperCase().includes(q);
       const hitGr = x.grp.includes(q);
       const hitMt = x.motor.toUpperCase().includes(q);
       const hitKw = x.kw.toUpperCase().includes(q);
-      if (!hitPn && !hitNm && !hitGr && !hitMt && !hitKw) return false;
+      const hitAlt = x.alt && (x.alt.toUpperCase().includes(q) || (qNorm && normPnKey(x.alt).includes(qNorm)));
+      if (!hitPn && !hitBc && !hitNm && !hitGr && !hitMt && !hitKw && !hitAlt) return false;
     }
     return true;
   });
@@ -3446,6 +3519,88 @@ function renderKatalogPart() {
   }
 }
 
+async function onBarcodeScanned(rawText) {
+  const code = String(rawText || "").trim();
+  if (!code) return;
+  try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) {}
+  await closeBarcodeScanner();
+  const sEl = document.getElementById("katSearch");
+  const gEl = document.getElementById("katGrpSel");
+  if (sEl) sEl.value = code;
+  if (gEl) gEl.value = "ALL";
+  await ensureKatalogData();
+  setKatMode("ALL");
+
+  const codeNorm = normPnKey(code);
+  const exact = KAT_ITEMS.filter(x =>
+    (codeNorm && normPnKey(x.bc) === codeNorm) ||
+    (codeNorm && normPnKey(x.pn) === codeNorm)
+  );
+  if (exact.length === 1) {
+    openKatLightbox(exact[0].pn);
+  }
+}
+
+async function openBarcodeScanner() {
+  const modal = document.getElementById("katScanModal");
+  const msg = document.getElementById("katScanMsg");
+  if (!modal) return;
+  modal.style.display = "flex";
+  if (msg) msg.textContent = "Membuka kamera belakang...";
+  if (typeof Html5Qrcode === "undefined") {
+    if (msg) msg.textContent = "Library scanner belum termuat. Cek koneksi internet atau pakai tombol Pilih Foto Barcode.";
+    return;
+  }
+  try {
+    if (KAT_SCANNER) {
+      try { await KAT_SCANNER.stop(); } catch (e) {}
+      try { KAT_SCANNER.clear(); } catch (e) {}
+    }
+    KAT_SCANNER = new Html5Qrcode("katScanReader");
+    await KAT_SCANNER.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 250, height: 150 }, aspectRatio: 1.333 },
+      (decodedText) => { onBarcodeScanned(decodedText); },
+      () => {}
+    );
+    if (msg) msg.textContent = "Arahkan kamera ke barcode atau QR kemasan part";
+  } catch (err) {
+    if (msg) msg.textContent = "Kamera tidak bisa dibuka. Pastikan izin kamera aktif di Chrome atau gunakan Pilih Foto Barcode.";
+  }
+}
+
+async function scanBarcodeFromFile(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  const msg = document.getElementById("katScanMsg");
+  if (typeof Html5Qrcode === "undefined") {
+    if (msg) msg.textContent = "Library scanner belum siap.";
+    return;
+  }
+  try {
+    if (msg) msg.textContent = "Membaca barcode dari foto...";
+    if (!KAT_SCANNER) KAT_SCANNER = new Html5Qrcode("katScanReader");
+    const decoded = await KAT_SCANNER.scanFile(file, false);
+    onBarcodeScanned(decoded);
+  } catch (err) {
+    if (msg) msg.textContent = "Barcode tidak terbaca dari foto. Coba foto lebih jelas atau dekat.";
+  } finally {
+    input.value = "";
+  }
+}
+
+async function closeBarcodeScanner() {
+  if (KAT_SCANNER) {
+    try {
+      if (KAT_SCANNER.isScanning) await KAT_SCANNER.stop();
+    } catch (e) {}
+    try { KAT_SCANNER.clear(); } catch (e) {}
+    KAT_SCANNER = null;
+  }
+  const modal = document.getElementById("katScanModal");
+  if (modal) modal.style.display = "none";
+}
+
 function openKatLightbox(pn) {
   const k = normPnKey(pn);
   const item = KAT_ITEMS.find(x => normPnKey(x.pn) === k);
@@ -3459,9 +3614,10 @@ function openKatLightbox(pn) {
     ["HET", fmtRpShort(item.het), false],
     ["Est. Nett (HET-19%)", fmtRpShort(nett), false],
     ["Status Stok", isReady ? "Ready Stock" : "Cek Ketersediaan", false],
+    ["Barcode", item.bc || "-", false],
     ["Group / Rank", `${item.grp || "-"} / ${item.rank || "-"}`, false],
     ["DUS / Warna", `${item.dus || "-"} / ${item.warna || "-"}`, false],
-    ["Alt / Discontinue", `${item.alt || "-"} / ${item.disc || "-"}`, false],
+    ["Alt / Discontinue", `${item.alt || "-"} / ${item.disc || "-"}`, true],
     ["Tipe Motor", item.motor || "-", true],
   ];
   document.getElementById("katLbDetails").innerHTML = cells.map(
