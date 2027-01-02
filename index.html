@@ -3302,7 +3302,7 @@ window.addEventListener("load", () => {
       </div>
       <div class="kat-controls">
         <div class="kat-search-row">
-          <input id="katSearch" type="search" placeholder="Cari Part No / Barcode / Nama / Motor..." oninput="KAT_LIMIT=40;renderKatalogPart()">
+          <input id="katSearch" type="search" placeholder="Cth: velg scoopy / kampas vario / busi beat" oninput="KAT_LIMIT=40;renderKatalogPart()">
           <button id="katScanBtn" type="button" class="kat-scan-btn" onclick="openBarcodeScanner()">&#128247; Scan</button>
         </div>
         <div class="kat-select-row">
@@ -3380,8 +3380,97 @@ let KAT_LIMIT = 40;
 let KAT_CURRENT_PN = "";
 let KAT_SCANNER = null;
 
+// Kamus sinonim bengkel Indonesia -> istilah katalog Honda (Inggris/Singkatan)
+const KAT_SYNONYMS = {
+  "VELG": ["WHEEL", "RIM"],
+  "PELEK": ["WHEEL", "RIM"],
+  "KAMPAS": ["PAD", "SHOE", "DISK", "CLUTCH"],
+  "KANVAS": ["PAD", "SHOE", "DISK", "CLUTCH"],
+  "REM": ["BRAKE", "PAD", "SHOE", "CALIPER"],
+  "RANTAI": ["CHAIN"],
+  "RANTE": ["CHAIN"],
+  "GIR": ["SPROCKET", "GEAR"],
+  "GEAR": ["SPROCKET", "GEAR"],
+  "AKI": ["BATTERY", "BATT"],
+  "BUSI": ["SPARK", "PLUG"],
+  "LAMPU": ["BULB", "LAMP", "HEADLIGHT", "LIGHT"],
+  "SPION": ["MIRROR"],
+  "JOK": ["SEAT"],
+  "KNALPOT": ["MUFFLER", "EXHAUST"],
+  "STANG": ["HANDLE"],
+  "KABEL": ["CABLE", "WIRE", "HARNESS"],
+  "TALI": ["BELT", "CABLE"],
+  "VBELT": ["BELT"],
+  "FANBELT": ["BELT"],
+  "ROLER": ["ROLLER", "WEIGHT"],
+  "ROLLER": ["ROLLER", "WEIGHT"],
+  "SEHER": ["PISTON"],
+  "PISTON": ["PISTON"],
+  "KLEP": ["VALVE"],
+  "OLI": ["OIL", "MPX", "SPX"],
+  "BAN": ["TIRE", "TYRE"],
+  "SHOCK": ["CUSHION", "SHOCK", "ABSORBER", "DAMPER", "FORK"],
+  "SOK": ["CUSHION", "SHOCK", "ABSORBER", "DAMPER", "FORK"],
+  "DEPAN": ["FR", "FRONT"],
+  "DPN": ["FR", "FRONT"],
+  "BELAKANG": ["RR", "REAR"],
+  "BLKG": ["RR", "REAR"],
+  "KIRI": ["LEFT"],
+  "KANAN": ["RIGHT"],
+  "BAUT": ["BOLT", "SCREW"],
+  "MUR": ["NUT"],
+  "PER": ["SPRING"],
+  "SIL": ["SEAL"],
+  "LAHER": ["BEARING"],
+  "LAKHER": ["BEARING"],
+  "KLAKER": ["BEARING"],
+  "SARINGAN": ["FILTER", "ELEMENT", "CLEANER"],
+  "FILTER": ["FILTER", "ELEMENT", "CLEANER"],
+  "KARBU": ["CARBURETOR", "CARB"],
+  "INJEKTOR": ["INJECTOR"],
+  "KIPROK": ["RECTIFIER", "REGULATOR"],
+  "SPUL": ["STATOR", "COIL"],
+  "KOMSTIR": ["RACE", "STEERING"],
+  "KOMSETIR": ["RACE", "STEERING"],
+  "SPAKBOR": ["FENDER"],
+  "SLEBOR": ["FENDER"],
+  "TUTUP": ["CAP", "COVER", "LID"],
+  "KUNCI": ["KEY", "SWITCH"],
+  "KONTAK": ["SWITCH", "KEY"],
+  "PAKING": ["GASKET"],
+  "MANGKOK": ["OUTER", "CLUTCH"],
+  "KOPLING": ["CLUTCH"],
+  "KIPAS": ["FAN"],
+  "MERAH": ["RED"],
+  "HITAM": ["BLACK"],
+  "PUTIH": ["WHITE"],
+  "BIRU": ["BLUE"],
+  "ABU": ["GRAY", "GREY"],
+  "EMAS": ["GOLD"],
+  "PERAK": ["SILVER"]
+};
+
 function normPnKey(s) {
   return String(s || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+function tokenMatchesHay(tok, hay, hayWordSet) {
+  if (!tok) return true;
+  if (hay.includes(tok)) return true;
+  const tokNorm = normPnKey(tok);
+  if (tokNorm && tokNorm.length >= 4 && hay.includes(tokNorm)) return true;
+  const syns = KAT_SYNONYMS[tok];
+  if (syns) {
+    for (let i = 0; i < syns.length; i++) {
+      const s = syns[i];
+      if (s.length <= 2) {
+        if (hayWordSet.has(s)) return true;
+      } else if (hay.includes(s)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function getDriveImgUrls(fid) {
@@ -3435,25 +3524,34 @@ async function ensureKatalogData() {
     }
   }
   if (!KAT_ITEMS.length) {
-    KAT_ITEMS = KAT_RAW.map(r => ({
-      pn: r[0] || "",
-      nm: r[1] || "-",
-      grp: r[2] || "OTHER",
-      het: Number(r[3]) || 0,
-      asls: Number(r[4]) || 0,
-      qoh: Number(r[5]) || 0,
-      oo: Number(r[6]) || 0,
-      tot: Number(r[7]) || 0,
-      motor: r[8] || "",
-      warna: r[9] || "",
-      dus: r[10] || "",
-      rank: r[11] || "",
-      disc: r[12] || "",
-      alt: r[13] || "",
-      kw: r[14] || "",
-      fid: r[15] || "",
-      bc: r[16] || ""
-    }));
+    KAT_ITEMS = KAT_RAW.map(r => {
+      const pn = r[0] || "";
+      const nm = r[1] || "-";
+      const grp = r[2] || "OTHER";
+      const motor = r[8] || "";
+      const warna = r[9] || "";
+      const alt = r[13] || "";
+      const kw = r[14] || "";
+      const bc = r[16] || "";
+      const hay = `${pn} ${normPnKey(pn)} ${bc} ${nm} ${grp} ${motor} ${warna} ${kw} ${alt} ${normPnKey(alt)}`.toUpperCase();
+      return {
+        pn, nm, grp,
+        het: Number(r[3]) || 0,
+        asls: Number(r[4]) || 0,
+        qoh: Number(r[5]) || 0,
+        oo: Number(r[6]) || 0,
+        tot: Number(r[7]) || 0,
+        motor, warna,
+        dus: r[10] || "",
+        rank: r[11] || "",
+        disc: r[12] || "",
+        alt, kw,
+        fid: r[15] || "",
+        bc,
+        hay,
+        words: new Set(hay.split(/[^A-Z0-9]+/).filter(Boolean))
+      };
+    });
     const grpSel = document.getElementById("katGrpSel");
     if (grpSel) {
       const grps = Array.from(new Set(KAT_ITEMS.map(x => x.grp).filter(Boolean))).sort();
@@ -3548,7 +3646,7 @@ function renderKatalogPart() {
   const moreWrap = document.getElementById("katMoreWrap");
   if (!grid) return;
   const q = (document.getElementById("katSearch")?.value || "").trim().toUpperCase();
-  const qNorm = normPnKey(q);
+  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
   const gSel = document.getElementById("katGrpSel")?.value || "ALL";
   const sortMode = document.getElementById("katSortSel")?.value || "DEFAULT";
 
@@ -3556,15 +3654,10 @@ function renderKatalogPart() {
     if (KAT_MODE === "PHOTO" && !x.fid) return false;
     if (KAT_MODE === "READY" && !(x.asls > 0 || x.tot > 0)) return false;
     if (gSel !== "ALL" && x.grp !== gSel) return false;
-    if (q) {
-      const hitPn = x.pn.includes(q) || (qNorm && normPnKey(x.pn).includes(qNorm));
-      const hitBc = x.bc && (x.bc.toUpperCase().includes(q) || (qNorm && normPnKey(x.bc).includes(qNorm)));
-      const hitNm = x.nm.toUpperCase().includes(q);
-      const hitGr = x.grp.includes(q);
-      const hitMt = x.motor.toUpperCase().includes(q);
-      const hitKw = x.kw.toUpperCase().includes(q);
-      const hitAlt = x.alt && (x.alt.toUpperCase().includes(q) || (qNorm && normPnKey(x.alt).includes(qNorm)));
-      if (!hitPn && !hitBc && !hitNm && !hitGr && !hitMt && !hitKw && !hitAlt) return false;
+    if (tokens.length) {
+      for (let i = 0; i < tokens.length; i++) {
+        if (!tokenMatchesHay(tokens[i], x.hay, x.words)) return false;
+      }
     }
     return true;
   });
