@@ -1,7 +1,7 @@
 {
   "name": "Sales M4Z",
   "short_name": "Sales M4Z",
-  "description": "Dashboard Monitoring Sales, Aging, Saran Order, Promo & Kunjungan Sales M4Z",
+  "description": "Dashboard Monitoring Sales, Aging, Saran Order, Promo, Kunjungan & Katalog Part Sales M4Z",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
